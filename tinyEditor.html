@@ -1,0 +1,91 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tiny Editor</title>
+  <style>
+    body { line-height: 1.5; font-size: 20px; padding: 20px; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    #bar { position: fixed; top: 8px; right: 8px; display: flex; gap: 8px; }
+    button { font-size: 14px; padding: 6px 10px; }
+    #status { font-size: 12px; opacity: 0.7; align-self: center; }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <button id="clear" title="Clear document">Clear</button>
+    <button id="export" title="Download as .txt">Download</button>
+    <span id="status"></span>
+  </div>
+
+  <div id="editor" contenteditable="true" spellcheck="true"></div>
+
+  <script>
+    const KEY = "tiny_editor_v1";
+    const editor = document.getElementById("editor");
+    const status = document.getElementById("status");
+
+    function setStatus(msg) {
+      status.textContent = msg;
+      clearTimeout(setStatus._t);
+      setStatus._t = setTimeout(() => status.textContent = "", 1200);
+    }
+
+    // Load
+    try {
+      const saved = localStorage.getItem(KEY);
+      if (saved != null) editor.innerHTML = saved;
+      setStatus(saved ? "Loaded" : "New");
+    } catch (e) {
+      setStatus("Storage blocked");
+    }
+
+    // Autosave (debounced)
+    let t;
+    editor.addEventListener("input", () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        try {
+          localStorage.setItem(KEY, editor.innerHTML);
+          setStatus("Saved");
+        } catch (e) {
+          setStatus("Save failed");
+        }
+      }, 250);
+    });
+
+    // Clear
+    document.getElementById("clear").addEventListener("click", () => {
+      if (!confirm("Clear the document?")) return;
+      editor.innerHTML = "";
+      try { localStorage.removeItem(KEY); } catch {}
+      setStatus("Cleared");
+    });
+
+    // Download
+    document.getElementById("export").addEventListener("click", () => {
+      const text = editor.innerText;
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "note.txt";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Ctrl/Cmd+S to force save
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        try {
+          localStorage.setItem(KEY, editor.innerHTML);
+          setStatus("Saved");
+        } catch (e) {
+          setStatus("Save failed");
+        }
+      }
+    });
+  </script>
+</body>
+</html>
